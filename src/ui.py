@@ -14,11 +14,12 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, urlparse
 
 import yaml
 
@@ -190,20 +191,41 @@ def dung():
         os.killpg(p.pid, signal.SIGTERM)
 
 
-def xoa_ket_qua(name):
-    """Chi xoa file ket qua cua mot du an. Cau hinh va du lieu nap giu nguyen."""
+def don_du_lieu():
+    """Xoa ket qua va du lieu da nap cua MOI du an. Cau hinh giu nguyen."""
     if dang_chay():
         raise ValueError("Đang chạy, bấm Dừng trước khi xoá")
-    d = ROOT / "results" / slug(name)
-    fs = [p for p in d.glob("*") if p.suffix in (".csv", ".xlsx")]
-    try:
-        for p in fs:
+    res = ROOT / "results"
+    fs = [p for p in res.rglob("*") if p.suffix in (".csv", ".xlsx")]
+    fs += (ROOT / "data").glob("*_master.csv")
+    ket = []
+    for p in fs:
+        try:
             p.unlink()
-    except PermissionError:
-        raise ValueError("Không xoá được %s - đóng file đang mở trong Excel rồi thử lại"
-                         % p.name)
+        except PermissionError:
+            ket.append(p.name)
+    for d in res.glob("*"):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
     _run["log"] = []
+    if ket:
+        raise ValueError("Chưa xoá được %s - đóng file trong Excel rồi bấm lại"
+                         % ", ".join(ket))
     return len(fs)
+
+
+def mo_file(name, file=""):
+    """Mo file ket qua (hoac ca thu muc) bang ung dung mac dinh cua may."""
+    d = ROOT / "results" / slug(name)
+    if file and file not in [x["name"] for x in ds_file(name)]:
+        raise ValueError("Không tìm thấy file")
+    path = d / file if file else d
+    if not path.exists():
+        raise ValueError("Chưa có kết quả nào")
+    if os.name == "nt":
+        os.startfile(path)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
 def ds_file(name):
@@ -257,15 +279,6 @@ class Handler(BaseHTTPRequestHandler):
                     "code": _run["proc"].poll() if _run["proc"] else None})
             if u.path == "/api/files":
                 return self._send(ds_file(q["name"]))
-            if u.path == "/download":
-                f = q.get("file", "")
-                if f not in [x["name"] for x in ds_file(q["name"])]:
-                    return self._send({"error": "not found"}, code=404)
-                return self._send(
-                    (ROOT / "results" / slug(q["name"]) / f).read_bytes(),
-                    "application/octet-stream",
-                    extra=[("Content-Disposition",
-                            "attachment; filename*=UTF-8''" + quote(f))])
             self._send({"error": "not found"}, code=404)
         except Exception as e:
             self._send({"error": str(e)}, code=400)
@@ -284,8 +297,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/run":
                 chay(body["name"], body["che_do"])
                 return self._send({"ok": True})
+            if self.path == "/api/open":
+                mo_file(body.get("name"), body.get("file", ""))
+                return self._send({"ok": True})
             if self.path == "/api/reset":
-                return self._send({"deleted": xoa_ket_qua(body.get("name"))})
+                return self._send({"deleted": don_du_lieu()})
             if self.path == "/api/stop":
                 dung()
                 return self._send({"ok": True})
@@ -301,6 +317,19 @@ def tu_kiem_tra():
         them_dong(log, l)
     assert [d.split()[-1] for _, d in log] == ["b", "6/6", "Xong"], log
     assert slug("../../Dự Án 1") == "du-an-1"
+    global ROOT
+    that = ROOT
+    with tempfile.TemporaryDirectory() as tam:
+        ROOT = Path(tam)
+        xoa = ["results/a.xlsx", "results/du-an/b.csv", "data/x_master.csv"]
+        giu = ["results/.gitkeep", "data/ghi-chu.csv", "config/du-an/x.yaml"]
+        for f in xoa + giu:
+            (ROOT / f).parent.mkdir(parents=True, exist_ok=True)
+            (ROOT / f).touch()
+        assert don_du_lieu() == 3
+        assert not any((ROOT / f).exists() for f in xoa + ["results/du-an"])
+        assert all((ROOT / f).exists() for f in giu)
+    ROOT = that
     print("OK")
 
 
