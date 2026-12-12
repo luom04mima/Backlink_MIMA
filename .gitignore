@@ -3,3 +3,8 @@ __pycache__/
 results/*.csv
 # results/*.xlsx
 !results/.gitkeep
+
+# Du an tao tu giao dien: chua link Sheet va du lieu ben cung cap
+config/du-an/
+data/*_master.csv
+results/*/

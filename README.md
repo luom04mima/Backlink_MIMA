@@ -3,6 +3,16 @@
 Kiem tra tinh trang backlink cho mo hinh kim tu thap nhieu tang.
 Doc `CLAUDE.md` de hieu cau hinh, bang ma loi va flow chay chuan.
 
+## Cach de nhat: dung giao dien (Windows)
+
+1. Cai Python 3.11 tro len tu python.org (nho tich "Add to PATH").
+2. Bam dup `cai-dat.bat` - chi can lam mot lan.
+3. Bam dup `giao-dien.bat` - trinh duyet tu mo http://127.0.0.1:8765
+4. Dien ten du an, money site, link Google Sheet, bam "Doc Sheet", roi "Chay thu 20 link".
+
+Cau hinh luu o `config/du-an/`, ket qua o `results/<ten-du-an>/` (ca hai khong len git).
+Cau truc tang lay tu `config/checkbacklink.yaml`; giao dien chi doi tu khoa `match`.
+
 ## Cai dat lan dau
 
 Yeu cau: Python 3.10 tro len.
